@@ -4,10 +4,11 @@ import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const Sheet = require("../public/core.js");
 
-execFileSync("node", [new URL("./make-sample.mjs", import.meta.url).pathname]);
+execFileSync("node", [fileURLToPath(new URL("./make-sample.mjs", import.meta.url))]);
 const bytes = new Uint8Array(readFileSync(new URL("../public/sample/rowan-hale-ddb-format.pdf", import.meta.url)));
 const rows = Sheet.read(bytes);
 assert.equal(Sheet.check(rows), null, "sample should look like an export");
