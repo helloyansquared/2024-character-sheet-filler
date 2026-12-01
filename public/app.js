@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   const step = (name, detail) => { try { window.Found && Found.step(name, detail); } catch (e) { /* counting never blocks the tool */ } };
   const state = { blank: null, c: null, picked: new Set(), fileName: "" };
+  const MAX_BYTES = 30 * 1024 * 1024;   // a D&D Beyond export is a few MB; anything this big is not one
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])); }
   function setMsg(el, html, kind) { el.innerHTML = html; el.className = "msg" + (kind ? " " + kind : ""); }
@@ -33,13 +34,18 @@
     if (!files.length) return;
     const items = [];
     for (const f of files) {
+      if (f.size > MAX_BYTES) { setMsg($("charMsg"), "“" + esc(f.name) + "” is larger than 30 MB, so it was not read. A D&D Beyond character export is usually a few MB.", "bad"); continue; }
       try { items.push({ f, b: await readFile(f) }); } catch (e) { setMsg($("charMsg"), "Couldn't open " + esc(f.name) + ".", "bad"); }
     }
     for (const it of items) it.kind = await isBlank(it.b);
-    const blank = items.find(it => it.kind === "yes");
-    if (blank) { state.blank = blank.b; blankReady(); }
-    const ch = items.find(it => it.kind === "no");
-    if (ch) { state.fileName = ch.f.name; await takeCharacter(ch.b, "ok"); }
+    const blanks = items.filter(it => it.kind === "yes"), chars = items.filter(it => it.kind === "no");
+    if (blanks.length) { state.blank = blanks[0].b; blankReady(); }
+    if (chars.length) { state.fileName = chars[0].f.name; await takeCharacter(chars[0].b, "ok"); }
+    // Two characters or two blanks cannot both be filled; say which one was used instead of silently ignoring the rest.
+    if (chars.length > 1 || blanks.length > 1) {
+      const m = $("charMsg");
+      if (m) m.innerHTML += " Only the first " + (chars.length > 1 ? "character PDF" : "blank sheet") + " was used; drop one file at a time to do another.";
+    }
   }
 
   // ------------------------------------------------------------- step 2: character PDF
